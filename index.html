@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Big Five Personality Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        h2 {
+            color: #764ba2;
+            margin-top: 30px;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+        }
+        .form-group {
+            margin: 15px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+        .question {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+        .radio-group {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .radio-option {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 5px;
+        }
+        canvas {
+            max-width: 100%;
+            margin: 20px auto;
+            display: block;
+        }
+        .participant-checkbox {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+        .participant-checkbox label {
+            display: inline;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Big Five Personality Test</h1>
+        
+        <div id="participantForm" class="section">
+            <h2>Participant Information</h2>
+            <div class="form-group">
+                <label>First Name and Last Initial:</label>
+                <input type="text" id="participantName" placeholder="e.g., John D." required>
+            </div>
+            <div class="form-group">
+                <label>Team Number (1-6):</label>
+                <input type="number" id="teamNumber" min="1" max="6" required>
+            </div>
+            <div class="form-group">
+                <label>Semester:</label>
+                <select id="semester" required>
+                    <option value="">Select...</option>
+                    <option value="Winter">Winter</option>
+                    <option value="Spring">Spring</option>
+                    <option value="Summer">Summer</option>
+                    <option value="Fall">Fall</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Year:</label>
+                <input type="number" id="year" min="2020" max="2030" placeholder="YYYY" required>
+            </div>
+            <div class="form-group">
+                <label>Class:</label>
+                <input type="text" id="classSection" placeholder="e.g., MGT 201-7102" required>
+            </div>
+            <button onclick="startTest()">Start Test</button>
+        </div>
+
+        <div id="testSection" class="section" style="display:none;">
+            <h2>Answer the following questions</h2>
+            <p>Rate how much you agree with each statement (1 = Strongly Disagree, 5 = Strongly Agree)</p>
+            <div id="questionsContainer"></div>
+            <button onclick="submitTest()">Submit Test</button>
+        </div>
+
+        <div id="resultsSection" class="section" style="display:none;">
+            <h2>Your Results</h2>
+            <canvas id="resultsChart" width="400" height="400"></canvas>
+            <button onclick="downloadPDF()">Download PDF</button>
+            <button onclick="resetTest()">Take Another Test</button>
+        </div>
+
+        <div id="comparisonSection" class="section">
+            <h2>Compare Results</h2>
+            <div id="participantsList"></div>
+            <canvas id="comparisonChart" width="400" height="400"></canvas>
+        </div>
+    </div>
+
+    <script>
+// Big Five Questions (50 questions from IPIP)
+const questions = [
+    { text: "I am the life of the party.", trait: "extraversion", reverse: false },
+    { text: "I feel little concern for others.", trait: "agreeableness", reverse: true },
+    { text: "I am always prepared.", trait: "conscientiousness", reverse: false },
+    { text: "I get stressed out easily.", trait: "neuroticism", reverse: false },
+    { text: "I have a rich vocabulary.", trait: "openness", reverse: false },
+    { text: "I don't talk a lot.", trait: "extraversion", reverse: true },
+    { text: "I am interested in people.", trait: "agreeableness", reverse: false },
+    { text: "I leave my belongings around.", trait: "conscientiousness", reverse: true },
+    { text: "I am relaxed most of the time.", trait: "neuroticism", reverse: true },
+    { text: "I have difficulty understanding abstract ideas.", trait: "openness", reverse: true },
+    { text: "I feel comfortable around people.", trait: "extraversion", reverse: false },
+    { text: "I insult people.", trait: "agreeableness", reverse: true },
+    { text: "I pay attention to details.", trait: "conscientiousness", reverse: false },
+    { text: "I worry about things.", trait: "neuroticism", reverse: false },
+    { text: "I have a vivid imagination.", trait: "openness", reverse: false },
+    { text: "I keep in the background.", trait: "extraversion", reverse: true },
+    { text: "I sympathize with others' feelings.", trait: "agreeableness", reverse: false },
+    { text: "I make a mess of things.", trait: "conscientiousness", reverse: true },
+    { text: "I seldom feel blue.", trait: "neuroticism", reverse: true },
+    { text: "I am not interested in abstract ideas.", trait: "openness", reverse: true },
+    { text: "I start conversations.", trait: "extraversion", reverse: false },
+    { text: "I am not interested in other people's problems.", trait: "agreeableness", reverse: true },
+    { text: "I get chores done right away.", trait: "conscientiousness", reverse: false },
+    { text: "I am easily disturbed.", trait: "neuroticism", reverse: false },
+    { text: "I have excellent ideas.", trait: "openness", reverse: false },
+    { text: "I have little to say.", trait: "extraversion", reverse: true },
+    { text: "I have a soft heart.", trait: "agreeableness", reverse: false },
+    { text: "I often forget to put things back.", trait: "conscientiousness", reverse: true },
+    { text: "I get upset easily.", trait: "neuroticism", reverse: false },
+    { text: "I do not have a good imagination.", trait: "openness", reverse: true },
+    { text: "I talk to a lot of different people at parties.", trait: "extraversion", reverse: false },
+    { text: "I am not really interested in others.", trait: "agreeableness", reverse: true },
+    { text: "I like order.", trait: "conscientiousness", reverse: false },
+    { text: "I change my mood a lot.", trait: "neuroticism", reverse: false },
+    { text: "I am quick to understand things.", trait: "openness", reverse: false },
+    { text: "I don't like to draw attention to myself.", trait: "extraversion", reverse: true },
+    { text: "I take time out for others.", trait: "agreeableness", reverse: false },
+    { text: "I shirk my duties.", trait: "conscientiousness", reverse: true },
+    { text: "I have frequent mood swings.", trait: "neuroticism", reverse: false },
+    { text: "I use difficult words.", trait: "openness", reverse: false },
+    { text: "I don't mind being the center of attention.", trait: "extraversion", reverse: false },
+    { text: "I feel others' emotions.", trait: "agreeableness", reverse: false },
+    { text: "I follow a schedule.", trait: "conscientiousness", reverse: false },
+    { text: "I get irritated easily.", trait: "neuroticism", reverse: false },
+    { text: "I spend time reflecting on things.", trait: "openness", reverse: false },
+    { text: "I am quiet around strangers.", trait: "extraversion", reverse: true },
+    { text: "I make people feel at ease.", trait: "agreeableness", reverse: false },
+    { text: "I am exacting in my work.", trait: "conscientiousness", reverse: false },
+    { text: "I often feel blue.", trait: "neuroticism", reverse: false },
+    { text: "I am full of ideas.", trait: "openness", reverse: false }
+];
+
+let participants = [];
+let currentParticipant = {};
+let currentAnswers = [];
+
+function startTest() {
+    const name = document.getElementById('participantName').value;
+    const team = document.getElementById('teamNumber').value;
+    const semester = document.getElementById('semester').value;
+    const year = document.getElementById('year').value;
+    const classSection = document.getElementById('classSection').value;
+
+    if (!name || !team || !semester || !year || !classSection) {
+        alert('Please fill in all fields');
+        return;
+    }
+
+    currentParticipant = { name, team, semester, year, classSection };
+    currentAnswers = [];
+
+    document.getElementById('participantForm').style.display = 'none';
+    document.getElementById('testSection').style.display = 'block';
+
+    displayQuestions();
+}
+
+function displayQuestions() {
+    const container = document.getElementById('questionsContainer');
+    container.innerHTML = '';
+
+    questions.forEach((q, index) => {
+        const questionDiv = document.createElement('div');
+        questionDiv.className = 'question';
+        questionDiv.innerHTML = `
+            <p><strong>${index + 1}. ${q.text}</strong></p>
+            <div class="radio-group">
+                <div class="radio-option">
+                    <input type="radio" name="q${index}" value="1" id="q${index}_1">
+                    <label for="q${index}_1">Strongly<br>Disagree</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" name="q${index}" value="2" id="q${index}_2">
+                    <label for="q${index}_2">Disagree</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" name="q${index}" value="3" id="q${index}_3">
+                    <label for="q${index}_3">Neutral</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" name="q${index}" value="4" id="q${index}_4">
+                    <label for="q${index}_4">Agree</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" name="q${index}" value="5" id="q${index}_5">
+                    <label for="q${index}_5">Strongly<br>Agree</label>
+                </div>
+            </div>
+        `;
+        container.appendChild(questionDiv);
+    });
+}
+
+function submitTest() {
+    currentAnswers = [];
+    
+    for (let i = 0; i < questions.length; i++) {
+        const selected = document.querySelector(`input[name="q${i}"]:checked`);
+        if (!selected) {
+            alert(`Please answer question ${i + 1}`);
+            return;
+        }
+        currentAnswers.push(parseInt(selected.value));
+    }
+
+    const scores = calculateScores();
+    currentParticipant.scores = scores;
+    participants.push(currentParticipant);
+
+    document.getElementById('testSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'block';
+
+    displayResults(scores);
+    updateComparison();
+}
+
+function calculateScores() {
+    const scores = {
+        openness: 0,
+        conscientiousness: 0,
+        extraversion: 0,
+        agreeableness: 0,
+        neuroticism: 0
+    };
+
+    questions.forEach((q, i) => {
+        let score = currentAnswers[i];
+        if (q.reverse) {
+            score = 6 - score;
+        }
+        scores[q.trait] += score;
+    });
+
+    Object.keys(scores).forEach(trait => {
+        const count = questions.filter(q => q.trait === trait).length;
+        scores[trait] = ((scores[trait] - count) / (count * 4)) * 100;
+    });
+
+    return scores;
+}
+
+function displayResults(scores) {
+    const ctx = document.getElementById('resultsChart').getContext('2d');
+    
+    new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: ['Openness', 'Conscientiousness', 'Extraversion', 'Agreeableness', 'Neuroticism'],
+            datasets: [{
+                label: currentParticipant.name,
+                data: [
+                    scores.openness,
+                    scores.conscientiousness,
+                    scores.extraversion,
+                    scores.agreeableness,
+                    scores.neuroticism
+                ],
+                backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                borderColor: 'rgba(102, 126, 234, 1)',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            scales: {
+                r: {
+                    beginAtZero: true,
+                    max: 100,
+                    min: 0
+                }
+            }
+        }
+    });
+}
+
+function updateComparison() {
+    const listContainer = document.getElementById('participantsList');
+    listContainer.innerHTML = '<h3>Select participants to compare:</h3>';
+
+    participants.forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'participant-checkbox';
+        div.innerHTML = `
+            <input type="checkbox" id="participant${i}" value="${i}" onchange="updateComparisonChart()">
+            <label for="participant${i}">${p.name} (Team ${p.team}, ${p.semester} ${p.year})</label>
+        `;
+        listContainer.appendChild(div);
+    });
+}
+
+function updateComparisonChart() {
+    const selected = [];
+    participants.forEach((p, i) => {
+        const checkbox = document.getElementById(`participant${i}`);
+        if (checkbox && checkbox.checked) {
+            selected.push(i);
+        }
+    });
+
+    if (selected.length === 0) return;
+
+    const ctx = document.getElementById('comparisonChart').getContext('2d');
+    
+    if (window.comparisonChart) {
+        window.comparisonChart.destroy();
+    }
+
+    const colors = [
+        'rgba(102, 126, 234, 0.5)',
+        'rgba(118, 75, 162, 0.5)',
+        'rgba(255, 99, 132, 0.5)',
+        'rgba(54, 162, 235, 0.5)',
+        'rgba(255, 206, 86, 0.5)',
+        'rgba(75, 192, 192, 0.5)'
+    ];
+
+    const datasets = selected.map((i, idx) => {
+        const p = participants[i];
+        return {
+            label: p.name,
+            data: [
+                p.scores.openness,
+                p.scores.conscientiousness,
+                p.scores.extraversion,
+                p.scores.agreeableness,
+                p.scores.neuroticism
+            ],
+            backgroundColor: colors[idx % colors.length],
+            borderColor: colors[idx % colors.length].replace('0.5', '1'),
+            borderWidth: 2
+        };
+    });
+
+    window.comparisonChart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: ['Openness', 'Conscientiousness', 'Extraversion', 'Agreeableness', 'Neuroticism'],
+            datasets: datasets
+        },
+        options: {
+            scales: {
+                r: {
+                    beginAtZero: true,
+                    max: 100,
+                    min: 0
+                }
+            }
+        }
+    });
+}
+
+function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    doc.setFontSize(20);
+    doc.text('Big Five Personality Test Results', 20, 20);
+
+    doc.setFontSize(12);
+    doc.text(`Name: ${currentParticipant.name}`, 20, 40);
+    doc.text(`Team: ${currentParticipant.team}`, 20, 50);
+    doc.text(`Semester: ${currentParticipant.semester} ${currentParticipant.year}`, 20, 60);
+    doc.text(`Class: ${currentParticipant.classSection}`, 20, 70);
+
+    doc.text('Scores (0-100):', 20, 90);
+    doc.text(`Openness: ${currentParticipant.scores.openness.toFixed(1)}`, 20, 100);
+    doc.text(`Conscientiousness: ${currentParticipant.scores.conscientiousness.toFixed(1)}`, 20, 110);
+    doc.text(`Extraversion: ${currentParticipant.scores.extraversion.toFixed(1)}`, 20, 120);
+    doc.text(`Agreeableness: ${currentParticipant.scores.agreeableness.toFixed(1)}`, 20, 130);
+    doc.text(`Neuroticism: ${currentParticipant.scores.neuroticism.toFixed(1)}`, 20, 140);
+
+    doc.save('personality-test-results.pdf');
+}
+
+function resetTest() {
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('participantForm').style.display = 'block';
+    document.getElementById('participantName').value = '';
+    document.getElementById('teamNumber').value = '';
+    document.getElementById('semester').value = '';
+    document.getElementById('year').value = '';
+    document.getElementById('classSection').value = '';
+}
+    </script>
+</body>
+</html>
